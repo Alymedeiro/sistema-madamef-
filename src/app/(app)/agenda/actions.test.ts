@@ -211,6 +211,38 @@ describe("salvarAgendamento", () => {
     });
   });
 
+  it("encaixe: duração escolhida muda o fim (e a checagem de horário)", async () => {
+    prepararContexto();
+    falso.responder("agendamentos", ok({ id: AG }));
+    const r = await salvarAgendamento({ ...novo, duracaoMin: 40 });
+    expect(r).toEqual({ ok: true, id: AG });
+    expect(falso.chamadasDe("agendamentos", "insert")[0].args[0]).toMatchObject({
+      inicio: "2026-11-03T12:00:00.000Z",
+      fim: "2026-11-03T12:40:00.000Z",
+      valor_previsto_centavos: 18000,
+    });
+  });
+
+  it("encaixe: com 40 min cabe antes do próximo horário que com 60 min colidiria", async () => {
+    const proximo = {
+      id: "outro",
+      inicio: "2026-11-03T12:45:00+00:00",
+      fim: "2026-11-03T13:30:00+00:00",
+      status: "pendente",
+    };
+    prepararContexto({ agendamentos: [proximo] });
+    expect((await salvarAgendamento(novo)).ok).toBe(false);
+    prepararContexto({ agendamentos: [proximo] });
+    falso.responder("agendamentos", ok({ id: AG }));
+    expect(await salvarAgendamento({ ...novo, duracaoMin: 40 })).toEqual({ ok: true, id: AG });
+  });
+
+  it("encaixe: duração fora de 5 em 5 ou acima de 8 h é recusada", async () => {
+    expect((await salvarAgendamento({ ...novo, duracaoMin: 42 })).ok).toBe(false);
+    expect((await salvarAgendamento({ ...novo, duracaoMin: 485 })).ok).toBe(false);
+    expect(falso.chamadas).toHaveLength(0);
+  });
+
   it("busca o contexto da profissional no dia de São Paulo", async () => {
     prepararContexto();
     falso.responder("agendamentos", ok({ id: AG }));
@@ -339,6 +371,27 @@ describe("remarcarAgendamento", () => {
       profissional_id: PROF,
       inicio: "2026-11-03T17:15:00.000Z",
       fim: "2026-11-03T18:15:00.000Z",
+    });
+  });
+
+  it("arrastar mantém a duração do encaixe (40 min, não os 60 do serviço)", async () => {
+    falso.responder(
+      "agendamentos",
+      ok({
+        id: AG,
+        status: "confirmado",
+        servico_id: SERVICO,
+        valor_previsto_centavos: 15000,
+        inicio: "2026-11-03T12:00:00+00:00",
+        fim: "2026-11-03T12:40:00+00:00",
+      }),
+    );
+    prepararContexto();
+    falso.responder("agendamentos", ok([{ id: AG }]));
+    expect(await remarcarAgendamento(AG, PROF, "2026-11-03", "14:15")).toEqual({ ok: true, id: AG });
+    expect(falso.chamadasDe("agendamentos", "update")[0].args[0]).toMatchObject({
+      inicio: "2026-11-03T17:15:00.000Z",
+      fim: "2026-11-03T17:55:00.000Z",
     });
   });
 

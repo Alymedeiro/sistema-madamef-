@@ -114,6 +114,8 @@ function valoresIniciais(estado: EstadoDialogo) {
       hora: estado.hora,
       observacoes: "",
       extras: [] as string[],
+      /** Minutos; vazio = duração do serviço. */
+      duracao: "",
     };
   }
   const a = estado.agendamento;
@@ -125,6 +127,7 @@ function valoresIniciais(estado: EstadoDialogo) {
     hora: horaNoFuso(a.inicio),
     observacoes: a.observacoes ?? "",
     extras: [] as string[],
+    duracao: String(Math.round((new Date(a.fim).getTime() - new Date(a.inicio).getTime()) / 60_000)),
   };
 }
 
@@ -217,10 +220,17 @@ function FormularioAgendamento({
   }, [mantido, clienteId, v.servicoId, usarPorPadrao]);
 
   const escolhidos = [v.servicoId, ...v.extras].map((sid) => servicos.find((s) => s.id === sid));
+  // Encaixe: a duração do 1º serviço pode ser diferente da cadastrada.
+  const duracaoDigitada = v.duracao.trim() === "" ? undefined : Number(v.duracao);
+  const duracaoPadrao = escolhidos[0]?.duracaoMin;
+  const duracaoPrimeiro =
+    duracaoDigitada !== undefined && Number.isFinite(duracaoDigitada) && duracaoDigitada > 0
+      ? duracaoDigitada
+      : duracaoPadrao;
   const horarios = horariosEmSequencia(
     v.data,
     v.hora,
-    escolhidos.map((s) => s?.duracaoMin),
+    escolhidos.map((s, i) => (i === 0 && s ? duracaoPrimeiro : s?.duracaoMin)),
   );
   const ultimo = horarios[horarios.length - 1];
   const resumo =
@@ -244,6 +254,7 @@ function FormularioAgendamento({
       hora: v.hora,
       observacoes: v.observacoes,
       forcarForaJornada,
+      ...(duracaoDigitada !== undefined ? { duracaoMin: duracaoDigitada } : {}),
       ...(pacoteVendidoId !== undefined ? { pacoteVendidoId } : {}),
       ...(editando ? {} : { servicosExtras: v.extras }),
     };
@@ -351,9 +362,43 @@ function FormularioAgendamento({
             rotulo={v.extras.length > 0 ? "1º serviço" : "Serviço"}
             servicos={servicosDaProfissional}
             valor={v.servicoId}
-            onEscolher={(servicoId) => setV((x) => ({ ...x, servicoId }))}
+            // Trocar o serviço volta para a duração dele.
+            onEscolher={(servicoId) => setV((x) => ({ ...x, servicoId, duracao: "" }))}
             horario={v.extras.length > 0 ? horarios[0] : undefined}
           />
+          {v.servicoId && duracaoPadrao !== undefined && (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor={`${id}-duracao`}>Duração (minutos)</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  id={`${id}-duracao`}
+                  type="number"
+                  inputMode="numeric"
+                  min={5}
+                  max={480}
+                  step={5}
+                  value={v.duracao === "" ? String(duracaoPadrao) : v.duracao}
+                  onChange={(e) => setV((x) => ({ ...x, duracao: e.target.value }))}
+                  className="w-28"
+                  aria-describedby={`${id}-duracao-ajuda`}
+                />
+                {v.duracao !== "" && Number(v.duracao) !== duracaoPadrao && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setV((x) => ({ ...x, duracao: "" }))}
+                  >
+                    Voltar para {duracaoPadrao} min
+                  </Button>
+                )}
+              </div>
+              <p id={`${id}-duracao-ajuda`} className="text-sm text-muted-foreground">
+                Padrão do serviço: {duracaoPadrao} min. Para encaixar, diminua a duração deste
+                atendimento{horarios[0] ? ` (fica ${horarios[0]})` : ""}.
+              </p>
+            </div>
+          )}
           {v.extras.map((servicoId, i) => (
             <SeletorServico
               key={i}
@@ -412,6 +457,11 @@ function FormularioAgendamento({
           />
         </div>
 
+        {erro && erro.includes("ocupado") && (
+          <p className="text-sm text-muted-foreground">
+            Dica: diminua a <strong>Duração</strong> acima para encaixar antes do próximo horário.
+          </p>
+        )}
         {erro && (
           <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
             {erro}

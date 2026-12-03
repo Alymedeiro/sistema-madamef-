@@ -33,6 +33,17 @@ export const agendamentoSchema = z.object({
   hora: horaSchema,
   observacoes: textoOpcional(1000, "As observações podem ter no máximo 1000 caracteres."),
   forcarForaJornada: z.boolean().optional().default(false),
+  /**
+   * Duração deste atendimento (encaixe): 5 min a 8 h, de 5 em 5. Sem ela,
+   * vale a duração cadastrada no serviço.
+   */
+  duracaoMin: z
+    .number("Duração inválida.")
+    .int("Duração inválida.")
+    .min(5, "A duração mínima é 5 minutos.")
+    .max(480, "A duração máxima é 8 horas.")
+    .refine((v) => v % 5 === 0, "Use uma duração em intervalos de 5 minutos.")
+    .optional(),
   /** Sessão paga por um pacote; o banco valida cliente, serviço e pacote ativo. */
   pacoteVendidoId: z.uuid().nullable().optional(),
   /**
