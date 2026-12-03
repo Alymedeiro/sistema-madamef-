@@ -27,13 +27,15 @@ export type Existente = {
   status: StatusAgendamento;
   servico_id: string;
   valor_previsto_centavos: number;
+  inicio: string;
+  fim: string;
 };
 
 /** Carrega o agendamento a editar; erro de banco é lançado. */
 export async function carregarExistente(supabase: Supabase, id: string): Promise<Existente | null> {
   const { data, error } = await supabase
     .from("agendamentos")
-    .select("id, status, servico_id, valor_previsto_centavos")
+    .select("id, status, servico_id, valor_previsto_centavos, inicio, fim")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -47,6 +49,8 @@ export type Proposta = {
   data: string;
   hora: string;
   forcarForaJornada: boolean;
+  /** Duração escolhida (encaixe mais curto/longo); sem ela, a do serviço. */
+  duracaoMin?: number;
 };
 
 export type Aprovado = {
@@ -83,7 +87,8 @@ export async function aprovarProposta(
   if (!prof.data?.ativo) return { ok: false, erro: MSG.profissional };
   if (!servico.data?.ativo) return { ok: false, erro: MSG.servico };
 
-  const fim = calcularFim(inicio, servico.data.duracao_min);
+  const duracao = p.duracaoMin ?? servico.data.duracao_min;
+  const fim = calcularFim(inicio, duracao);
   const janela = janelaDeBusca(p.data, fim);
 
   const [vinculos, jornadas, bloqueios, agendamentos] = await Promise.all([
@@ -116,7 +121,7 @@ export async function aprovarProposta(
     servicoIds: (vinculos.data ?? []).map((v) => v.servico_id),
   });
   const { erros, avisos } = validarAgendamento(
-    { id: p.id, inicio, duracaoMin: servico.data.duracao_min, servicoId: p.servicoId },
+    { id: p.id, inicio, duracaoMin: duracao, servicoId: p.servicoId },
     ctx,
   );
   if (erros.length > 0) return { ok: false, erro: MENSAGEM_VALIDACAO[erros[0]] };

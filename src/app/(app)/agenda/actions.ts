@@ -53,6 +53,7 @@ export async function salvarAgendamento(dados: AgendamentoInput): Promise<Result
       data: d.data,
       hora: d.hora,
       forcarForaJornada: d.forcarForaJornada,
+      duracaoMin: d.duracaoMin,
     });
     if (!aprovado.ok) return rotularFalha(aprovado, d.servicosExtras.length > 0 ? 1 : 0);
 
@@ -135,6 +136,13 @@ export async function salvarAgendamento(dados: AgendamentoInput): Promise<Result
   }
 }
 
+/** Duração gravada (minutos); inválida → undefined (vale a do serviço). */
+function duracaoAtual(a: { inicio?: string; fim?: string }): number | undefined {
+  if (!a.inicio || !a.fim) return undefined;
+  const min = Math.round((new Date(a.fim).getTime() - new Date(a.inicio).getTime()) / 60_000);
+  return Number.isFinite(min) && min > 0 ? min : undefined;
+}
+
 /** Move um agendamento (usado pelo arrastar). Mantém cliente, serviço e valor previsto. */
 export async function remarcarAgendamento(
   id: string,
@@ -162,6 +170,8 @@ export async function remarcarAgendamento(
       data: d.data,
       hora: d.hora,
       forcarForaJornada: d.forcarForaJornada,
+      // Arrastar mantém a duração do atendimento (inclusive a de encaixe).
+      duracaoMin: duracaoAtual(existente),
     });
     if (!aprovado.ok) return aprovado;
 
