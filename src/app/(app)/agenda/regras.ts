@@ -29,13 +29,14 @@ export type Existente = {
   valor_previsto_centavos: number;
   inicio: string;
   fim: string;
+  encaixe?: boolean;
 };
 
 /** Carrega o agendamento a editar; erro de banco é lançado. */
 export async function carregarExistente(supabase: Supabase, id: string): Promise<Existente | null> {
   const { data, error } = await supabase
     .from("agendamentos")
-    .select("id, status, servico_id, valor_previsto_centavos, inicio, fim")
+    .select("id, status, servico_id, valor_previsto_centavos, inicio, fim, encaixe")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -51,6 +52,8 @@ export type Proposta = {
   forcarForaJornada: boolean;
   /** Duração escolhida (encaixe mais curto/longo); sem ela, a do serviço. */
   duracaoMin?: number;
+  /** "Forçar encaixe": aceita o horário mesmo ocupado por outro atendimento. */
+  forcarEncaixe?: boolean;
 };
 
 export type Aprovado = {
@@ -58,6 +61,8 @@ export type Aprovado = {
   inicio: Date;
   fim: Date;
   precoCentavos: number;
+  /** Ficou por cima de outro atendimento (encaixe forçado). */
+  encaixe: boolean;
 };
 
 /**
@@ -124,10 +129,15 @@ export async function aprovarProposta(
     { id: p.id, inicio, duracaoMin: duracao, servicoId: p.servicoId },
     ctx,
   );
-  if (erros.length > 0) return { ok: false, erro: MENSAGEM_VALIDACAO[erros[0]] };
+  // Horário ocupado vira aviso ("Forçar encaixe?"); folga e serviço que a
+  // profissional não faz continuam impedindo.
+  const outros = erros.filter((e) => e !== "sobreposicao");
+  if (outros.length > 0) return { ok: false, erro: MENSAGEM_VALIDACAO[outros[0]] };
+  const ocupado = erros.includes("sobreposicao");
+  if (ocupado && !p.forcarEncaixe) return { ok: false, aviso: "horario_ocupado" };
   if (avisos.includes("fora_da_jornada") && !p.forcarForaJornada) {
     return { ok: false, aviso: "fora_da_jornada" };
   }
 
-  return { ok: true, inicio, fim, precoCentavos: servico.data.preco_centavos };
+  return { ok: true, inicio, fim, precoCentavos: servico.data.preco_centavos, encaixe: ocupado };
 }
