@@ -367,20 +367,26 @@ describe("fluxo do caixa do dia (cenário do plano, 1:1)", () => {
         "select registrar_pagamento($1, null, 'dinheiro', 8000, 0, 1, null, null)",
         [cli],
       );
+      // Parcelas mensais a partir de daqui a 1 mês (relativas a hoje em SP).
+      const PARCELA = (meses: number) => `(${HOJE} + interval '${meses} month')::date`;
       await c.query(
         `select registrar_pagamento($1, null, 'a_receber', 10000, 0, 3,
-           array['2026-12-03','2027-01-03','2027-02-03']::date[], array[3334,3333,3333])`,
+           array[${PARCELA(1)}, ${PARCELA(2)}, ${PARCELA(3)}], array[3334,3333,3333])`,
         [cli],
       );
       await falha(
         c,
         `select registrar_pagamento($1, null, 'a_receber', 10000, 0, 2,
-           array['2026-12-03','2027-01-03']::date[], array[5000,4000])`,
+           array[${PARCELA(1)}, ${PARCELA(2)}], array[5000,4000])`,
         [cli],
         "P0001",
       );
 
-      expect(await contar(c, "contas_receber"), "recepção não vê contas a receber").toBe(0);
+      // Desde a 0010 a recepção vê as em aberto já vencendo; nenhuma vence hoje.
+      expect(
+        await contar(c, "contas_receber"),
+        "recepção não vê contas a receber que ainda não venceram",
+      ).toBe(0);
 
       const resumo = await fechar(c, caixa, 13000);
       expect(Number(resumo.dinheiro_esperado)).toBe(13000);
