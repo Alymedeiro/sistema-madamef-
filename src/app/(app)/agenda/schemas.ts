@@ -33,6 +33,7 @@ export const agendamentoSchema = z.object({
   hora: horaSchema,
   observacoes: textoOpcional(1000, "As observações podem ter no máximo 1000 caracteres."),
   forcarForaJornada: z.boolean().optional().default(false),
+  forcarEncaixe: z.boolean().optional().default(false),
   /**
    * Duração deste atendimento (encaixe): 5 min a 8 h, de 5 em 5. Sem ela,
    * vale a duração cadastrada no serviço.
@@ -65,6 +66,7 @@ export const remarcacaoSchema = z.object({
   data: dataSchema,
   hora: horaSchema,
   forcarForaJornada: z.boolean().optional().default(false),
+  forcarEncaixe: z.boolean().optional().default(false),
 });
 
 export const alteracaoStatusSchema = z.object({
