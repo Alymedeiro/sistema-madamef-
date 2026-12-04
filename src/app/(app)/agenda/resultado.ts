@@ -4,7 +4,7 @@ import { ERRO_INESPERADO } from "@/lib/resultado";
 export type ResultadoAgendamento =
   | { ok: true; id: string }
   | { ok: false; erro: string }
-  | { ok: false; aviso: "fora_da_jornada" };
+  | { ok: false; aviso: "fora_da_jornada" | "horario_ocupado" };
 
 /** Retorno de alterarStatus. */
 export type ResultadoStatus =

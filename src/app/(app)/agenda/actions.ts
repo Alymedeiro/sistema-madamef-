@@ -53,6 +53,7 @@ export async function salvarAgendamento(dados: AgendamentoInput): Promise<Result
       data: d.data,
       hora: d.hora,
       forcarForaJornada: d.forcarForaJornada,
+      forcarEncaixe: d.forcarEncaixe || !!existente?.encaixe,
       duracaoMin: d.duracaoMin,
     });
     if (!aprovado.ok) return rotularFalha(aprovado, d.servicosExtras.length > 0 ? 1 : 0);
@@ -60,7 +61,13 @@ export async function salvarAgendamento(dados: AgendamentoInput): Promise<Result
     // Serviços extras: cada um começa quando o anterior termina (mesma cliente e
     // profissional) e passa pelas mesmas regras. Sem pacote: o pacote vale só
     // para o primeiro serviço.
-    const extras: { servico_id: string; inicio: string; fim: string; valor_previsto_centavos: number }[] = [];
+    const extras: {
+      servico_id: string;
+      inicio: string;
+      fim: string;
+      valor_previsto_centavos: number;
+      encaixe?: boolean;
+    }[] = [];
     let fimAnterior = aprovado.fim;
     for (const [i, servicoId] of d.servicosExtras.entries()) {
       const ok = await aprovarProposta(supabase, {
@@ -69,6 +76,7 @@ export async function salvarAgendamento(dados: AgendamentoInput): Promise<Result
         data: dataNoFuso(fimAnterior),
         hora: horaNoFuso(fimAnterior),
         forcarForaJornada: d.forcarForaJornada,
+        forcarEncaixe: d.forcarEncaixe,
       });
       if (!ok.ok) return rotularFalha(ok, i + 2);
       extras.push({
@@ -76,6 +84,7 @@ export async function salvarAgendamento(dados: AgendamentoInput): Promise<Result
         inicio: ok.inicio.toISOString(),
         fim: ok.fim.toISOString(),
         valor_previsto_centavos: ok.precoCentavos,
+        ...(ok.encaixe ? { encaixe: true } : {}),
       });
       fimAnterior = ok.fim;
     }
@@ -92,6 +101,8 @@ export async function salvarAgendamento(dados: AgendamentoInput): Promise<Result
       fim: aprovado.fim.toISOString(),
       // Só grava quando informado: remarcar pelo formulário não desfaz o vínculo.
       ...(d.pacoteVendidoId !== undefined ? { pacote_vendido_id: d.pacoteVendidoId } : {}),
+      // Encaixe forçado; um encaixe remarcado para horário livre deixa de ser.
+      ...(aprovado.encaixe || existente?.encaixe ? { encaixe: aprovado.encaixe } : {}),
     };
 
     let id: string;
@@ -150,10 +161,18 @@ export async function remarcarAgendamento(
   data: string,
   hora: string,
   forcarForaJornada?: boolean,
+  forcarEncaixe?: boolean,
 ): Promise<ResultadoAgendamento> {
   await exigirPerfil("dona", "recepcao");
 
-  const parsed = remarcacaoSchema.safeParse({ id, profissionalId, data, hora, forcarForaJornada });
+  const parsed = remarcacaoSchema.safeParse({
+    id,
+    profissionalId,
+    data,
+    hora,
+    forcarForaJornada,
+    forcarEncaixe,
+  });
   if (!parsed.success) return erro(parsed.error.issues[0].message);
   const d = parsed.data;
 
@@ -170,6 +189,7 @@ export async function remarcarAgendamento(
       data: d.data,
       hora: d.hora,
       forcarForaJornada: d.forcarForaJornada,
+      forcarEncaixe: d.forcarEncaixe || !!existente.encaixe,
       // Arrastar mantém a duração do atendimento (inclusive a de encaixe).
       duracaoMin: duracaoAtual(existente),
     });
@@ -181,6 +201,7 @@ export async function remarcarAgendamento(
         profissional_id: d.profissionalId,
         inicio: aprovado.inicio.toISOString(),
         fim: aprovado.fim.toISOString(),
+        ...(aprovado.encaixe || existente.encaixe ? { encaixe: aprovado.encaixe } : {}),
       })
       .eq("id", d.id)
       .select("id");

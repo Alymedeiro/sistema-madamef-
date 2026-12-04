@@ -40,31 +40,55 @@ export type EstadoDialogo =
   | { modo: "novo"; profissionalId: string; data: string; hora: string }
   | { modo: "editar"; agendamento: AgendamentoAgenda };
 
-/** "Encaixar mesmo assim?" — segundo diálogo quando o horário está fora da jornada. */
+export type MotivoEncaixe = "fora_da_jornada" | "horario_ocupado";
+export type Forcados = { jornada: boolean; encaixe: boolean };
+export const SEM_FORCAR: Forcados = { jornada: false, encaixe: false };
+
+/** Marca o motivo confirmado no diálogo como forçado. */
+export function forcar(f: Forcados, motivo: MotivoEncaixe): Forcados {
+  return motivo === "fora_da_jornada" ? { ...f, jornada: true } : { ...f, encaixe: true };
+}
+
+const TEXTO_ENCAIXE: Record<MotivoEncaixe, { titulo: string; descricao: string; sim: string }> = {
+  fora_da_jornada: {
+    titulo: "Encaixar mesmo assim?",
+    descricao: MENSAGEM_VALIDACAO.fora_da_jornada,
+    sim: "Sim, encaixar",
+  },
+  horario_ocupado: {
+    titulo: "Horário ocupado. Forçar encaixe?",
+    descricao:
+      "Já existe um atendimento desta profissional neste horário. Se confirmar, os dois ficam no mesmo horário (lado a lado na agenda).",
+    sim: "Sim, forçar encaixe",
+  },
+};
+
+/** Segundo diálogo: fora da jornada ou horário já ocupado ("Forçar encaixe"). */
 export function DialogoEncaixe({
-  aberto,
+  motivo,
   pendente = false,
   onConfirmar,
   onCancelar,
 }: {
-  aberto: boolean;
+  motivo: MotivoEncaixe | null;
   pendente?: boolean;
   onConfirmar: () => void;
   onCancelar: () => void;
 }) {
+  const texto = TEXTO_ENCAIXE[motivo ?? "fora_da_jornada"];
   return (
-    <Dialog open={aberto} onOpenChange={(v) => !v && onCancelar()}>
+    <Dialog open={!!motivo} onOpenChange={(v) => !v && onCancelar()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Encaixar mesmo assim?</DialogTitle>
-          <DialogDescription>{MENSAGEM_VALIDACAO.fora_da_jornada}</DialogDescription>
+          <DialogTitle>{texto.titulo}</DialogTitle>
+          <DialogDescription>{texto.descricao}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onCancelar} disabled={pendente}>
             Não, escolher outro horário
           </Button>
           <Button type="button" onClick={onConfirmar} disabled={pendente}>
-            Sim, encaixar
+            {texto.sim}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -173,7 +197,7 @@ function FormularioAgendamento({
   const [v, setV] = useState(() => valoresIniciais(estado));
   const [erro, setErro] = useState<string | null>(null);
   const [erroCliente, setErroCliente] = useState<string | undefined>();
-  const [encaixe, setEncaixe] = useState(false);
+  const [aviso, setAviso] = useState<{ motivo: MotivoEncaixe; forcados: Forcados } | null>(null);
   const [pendente, iniciar] = useTransition();
   const [pacotes, setPacotes] = useState<{ id: string; restantes: number; validade: string | null }[]>([]);
 
@@ -244,7 +268,7 @@ function FormularioAgendamento({
   const pacote = pacoteOferecido({ ...escolha, disponiveis: pacotes });
   const pacoteVendidoId = pacoteParaEnvio({ ...escolha, oferecido: pacote, usar: usarPacote });
 
-  function dados(forcarForaJornada: boolean): AgendamentoInput {
+  function dados(f: Forcados): AgendamentoInput {
     return {
       id: editando ? estado.agendamento.id : undefined,
       clienteId: v.cliente?.id ?? "",
@@ -253,15 +277,16 @@ function FormularioAgendamento({
       data: v.data,
       hora: v.hora,
       observacoes: v.observacoes,
-      forcarForaJornada,
+      forcarForaJornada: f.jornada,
+      forcarEncaixe: f.encaixe,
       ...(duracaoDigitada !== undefined ? { duracaoMin: duracaoDigitada } : {}),
       ...(pacoteVendidoId !== undefined ? { pacoteVendidoId } : {}),
       ...(editando ? {} : { servicosExtras: v.extras }),
     };
   }
 
-  function enviar(forcar: boolean) {
-    const entrada = dados(forcar);
+  function enviar(f: Forcados) {
+    const entrada = dados(f);
     const check = agendamentoSchema.safeParse(entrada);
     if (!v.cliente) {
       setErroCliente("Escolha ou cadastre a cliente.");
@@ -276,7 +301,7 @@ function FormularioAgendamento({
     iniciar(async () => {
       const r = await salvarAgendamento(entrada);
       if (r.ok) {
-        setEncaixe(false);
+        setAviso(null);
         toast.success(
           editando
             ? "Agendamento atualizado."
@@ -286,9 +311,9 @@ function FormularioAgendamento({
         );
         onSalvo();
       } else if ("aviso" in r) {
-        setEncaixe(true);
+        setAviso({ motivo: r.aviso, forcados: f });
       } else {
-        setEncaixe(false);
+        setAviso(null);
         setErro(r.erro);
       }
     });
@@ -306,7 +331,7 @@ function FormularioAgendamento({
         className="flex flex-col gap-4"
         onSubmit={(e) => {
           e.preventDefault();
-          enviar(false);
+          enviar(SEM_FORCAR);
         }}
       >
         <SeletorCliente
@@ -476,10 +501,10 @@ function FormularioAgendamento({
       </form>
 
       <DialogoEncaixe
-        aberto={encaixe}
+        motivo={aviso?.motivo ?? null}
         pendente={pendente}
-        onConfirmar={() => enviar(true)}
-        onCancelar={() => setEncaixe(false)}
+        onConfirmar={() => aviso && enviar(forcar(aviso.forcados, aviso.motivo))}
+        onCancelar={() => setAviso(null)}
       />
     </>
   );

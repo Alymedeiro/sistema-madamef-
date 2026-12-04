@@ -256,7 +256,7 @@ function FormularioAprovar({
       </form>
 
       <DialogoEncaixe
-        aberto={encaixe}
+        motivo={encaixe ? "fora_da_jornada" : null}
         pendente={pendente}
         onConfirmar={() => enviar(true)}
         onCancelar={() => setEncaixe(false)}

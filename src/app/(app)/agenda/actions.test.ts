@@ -41,6 +41,7 @@ function prepararContexto(
     profAtiva?: boolean;
     servicoAtivo?: boolean;
     agendamentos?: unknown[];
+    bloqueios?: unknown[];
   } = {},
 ) {
   falso.responder("colaboradores", ok({ id: PROF, ativo: opcoes.profAtiva ?? true }));
@@ -56,7 +57,7 @@ function prepararContexto(
       { dia_semana: 2, hora_inicio: "13:00:00", hora_fim: "18:00:00" },
     ]),
   );
-  falso.responder("bloqueios_agenda", ok([]));
+  falso.responder("bloqueios_agenda", ok(opcoes.bloqueios ?? []));
   falso.responder("agendamentos", ok(opcoes.agendamentos ?? []));
 }
 
@@ -254,21 +255,29 @@ describe("salvarAgendamento", () => {
     expect(falso.chamadasDe("jornadas", "eq")[0].args).toEqual(["colaborador_id", PROF]);
   });
 
-  it("recusa sobreposição detectada na validação, sem inserir", async () => {
+  it("horário ocupado: pergunta antes (Forçar encaixe) e grava como encaixe quando forçado", async () => {
+    const outro = {
+      id: "outro",
+      inicio: "2026-11-03T12:30:00+00:00",
+      fim: "2026-11-03T13:30:00+00:00",
+      status: "pendente",
+    };
+    prepararContexto({ agendamentos: [outro] });
+    expect(await salvarAgendamento(novo)).toEqual({ ok: false, aviso: "horario_ocupado" });
+    expect(falso.chamadasDe("agendamentos", "insert")).toHaveLength(0);
+
+    prepararContexto({ agendamentos: [outro] });
+    falso.responder("agendamentos", ok({ id: AG }));
+    expect(await salvarAgendamento({ ...novo, forcarEncaixe: true })).toEqual({ ok: true, id: AG });
+    expect(falso.chamadasDe("agendamentos", "insert")[0].args[0]).toMatchObject({ encaixe: true });
+  });
+
+  it("forçar encaixe não passa por cima de folga/bloqueio", async () => {
     prepararContexto({
-      agendamentos: [
-        {
-          id: "outro",
-          inicio: "2026-11-03T12:30:00+00:00",
-          fim: "2026-11-03T13:30:00+00:00",
-          status: "pendente",
-        },
-      ],
+      bloqueios: [{ inicio: "2026-11-03T12:00:00+00:00", fim: "2026-11-03T15:00:00+00:00" }],
     });
-    expect(await salvarAgendamento(novo)).toEqual({
-      ok: false,
-      erro: "Este horário já está ocupado para esta profissional.",
-    });
+    const r = await salvarAgendamento({ ...novo, forcarEncaixe: true });
+    expect(r.ok).toBe(false);
     expect(falso.chamadasDe("agendamentos", "insert")).toHaveLength(0);
   });
 

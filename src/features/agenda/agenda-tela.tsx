@@ -21,7 +21,15 @@ import { BarraAgenda } from "./barra-agenda";
 import { DetalhesAgendamento, SombraCartao } from "./cartao-agendamento";
 import { ALTURA_LINHA } from "./coluna-agenda";
 import type { AgendamentoAgenda, DadosAgenda } from "./dados-agenda";
-import { DialogoAgendamento, DialogoEncaixe, type EstadoDialogo } from "./dialogo-agendamento";
+import {
+  DialogoAgendamento,
+  DialogoEncaixe,
+  forcar,
+  SEM_FORCAR,
+  type EstadoDialogo,
+  type Forcados,
+  type MotivoEncaixe,
+} from "./dialogo-agendamento";
 import { DialogoBloqueio, type EstadoBloqueio } from "./dialogo-bloqueio";
 import { hrefAgenda, lerIdDoHorario, PASSO_MIN, type Visao } from "./grade";
 import { GradeDia } from "./grade-dia";
@@ -79,7 +87,12 @@ export function AgendaTela({ dados, data, datas, visao, prof, perfil }: Props) {
   const [pagando, setPagando] = useState<AtendimentoParaPagar | null>(null);
   const [aberto, setAberto] = useState<AgendamentoAgenda | null>(null);
   const [arrastando, setArrastando] = useState<AgendamentoAgenda | null>(null);
-  const [encaixe, setEncaixe] = useState<{ id: string; m: Movimento } | null>(null);
+  const [encaixe, setEncaixe] = useState<{
+    id: string;
+    m: Movimento;
+    motivo: MotivoEncaixe;
+    forcados: Forcados;
+  } | null>(null);
   const [, iniciar] = useTransition();
 
   // Remarcações otimistas até o servidor devolver a agenda atualizada.
@@ -109,16 +122,23 @@ export function AgendaTela({ dados, data, datas, visao, prof, perfil }: Props) {
     else toast.info(mensagem);
   }
 
-  function remarcar(id: string, m: Movimento, forcar: boolean) {
+  function remarcar(id: string, m: Movimento, f: Forcados) {
     iniciar(async () => {
       try {
-        const r = await remarcarAgendamento(id, m.profissionalId, m.data, m.hora, forcar);
+        const r = await remarcarAgendamento(
+          id,
+          m.profissionalId,
+          m.data,
+          m.hora,
+          f.jornada,
+          f.encaixe,
+        );
         if (r.ok) {
           setEncaixe(null);
           toast.success("Agendamento remarcado.");
           router.refresh();
         } else if ("aviso" in r) {
-          setEncaixe({ id, m });
+          setEncaixe({ id, m, motivo: r.aviso, forcados: f });
         } else {
           setEncaixe(null);
           desfazer(id, r.erro);
@@ -143,7 +163,7 @@ export function AgendaTela({ dados, data, datas, visao, prof, perfil }: Props) {
       return;
     }
     setMovimentos((ms) => ({ ...ms, [a.id]: alvo }));
-    remarcar(a.id, alvo, false);
+    remarcar(a.id, alvo, SEM_FORCAR);
   }
 
   function aoComecar(e: DragStartEvent) {
@@ -275,8 +295,10 @@ export function AgendaTela({ dados, data, datas, visao, prof, perfil }: Props) {
       />
 
       <DialogoEncaixe
-        aberto={!!encaixe}
-        onConfirmar={() => encaixe && remarcar(encaixe.id, encaixe.m, true)}
+        motivo={encaixe?.motivo ?? null}
+        onConfirmar={() =>
+          encaixe && remarcar(encaixe.id, encaixe.m, forcar(encaixe.forcados, encaixe.motivo))
+        }
         onCancelar={() => {
           if (encaixe) desfazer(encaixe.id, "Remarcação cancelada.", false);
           setEncaixe(null);
