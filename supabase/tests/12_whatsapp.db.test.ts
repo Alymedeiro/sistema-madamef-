@@ -364,15 +364,28 @@ describe("gatilho da agenda", () => {
     });
   });
 
-  it("marcar atendido (30/11 15:00 SP) → pós-atendimento 01/12 10:00 SP", async () => {
+  it("marcar atendido (amanhã 15:00 SP) → pós-atendimento depois de amanhã 10:00 SP", async () => {
     await emTeste(async (c) => {
-      const ag = await agendar(c, { inicio: "2026-11-30 15:00:00-03", status: "confirmado" });
+      // Relativo a hoje em SP: o início fica no futuro (gera o lembrete, que
+      // deve ser cancelado) e o pós nunca cai na regra de atraso (P3B-R3).
+      // São Paulo não tem horário de verão desde 2019: offset fixo -03.
+      const hojeSp = (
+        await c.query<{ d: string }>(
+          "select (now() at time zone 'America/Sao_Paulo')::date::text as d",
+        )
+      ).rows[0].d;
+      const diaSp = (n: number) => {
+        const d = new Date(`${hojeSp}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + n);
+        return d.toISOString().slice(0, 10);
+      };
+      const ag = await agendar(c, { inicio: `${diaSp(1)} 15:00:00-03`, status: "confirmado" });
       await c.query("update agendamentos set status = 'atendido' where id = $1", [ag]);
       const f = await filaDe(c, ag);
       const pos = f.filter((m) => m.tipo === "pos_atendimento");
       expect(pos).toHaveLength(1);
       expect(pos[0].status).toBe("pendente");
-      expect(pos[0].agendado_para.toISOString()).toBe("2026-12-01T13:00:00.000Z");
+      expect(pos[0].agendado_para.toISOString()).toBe(`${diaSp(2)}T13:00:00.000Z`);
       // Lembrete pendente cancelado ao sair de confirmado.
       expect(f.find((m) => m.tipo === "lembrete")).toMatchObject({
         status: "cancelada",
