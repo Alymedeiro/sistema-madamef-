@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   DndContext,
@@ -102,9 +102,30 @@ export function AgendaTela({ dados, data, datas, visao, prof, perfil }: Props) {
     setBase(dados.agendamentos);
     setMovimentos({});
   }
-  const agendamentos = dados.agendamentos.map((a) =>
-    movimentos[a.id] ? aplicarMovimento(a, movimentos[a.id]) : a,
-  );
+  // Cancelados ficam escondidos por padrão (não poluem a agenda); a escolha
+  // fica guardada neste aparelho.
+  const [mostrarCancelados, setMostrarCancelados] = useState(false);
+  useEffect(() => {
+    try {
+      setMostrarCancelados(localStorage.getItem("agenda.mostrarCancelados") === "1");
+    } catch {
+      // sem armazenamento: fica o padrão
+    }
+  }, []);
+  function alternarCancelados() {
+    setMostrarCancelados((v) => {
+      try {
+        localStorage.setItem("agenda.mostrarCancelados", v ? "0" : "1");
+      } catch {
+        // ignora
+      }
+      return !v;
+    });
+  }
+  const totalCancelados = dados.agendamentos.filter((a) => a.status === "cancelado").length;
+  const agendamentos = dados.agendamentos
+    .filter((a) => mostrarCancelados || a.status !== "cancelado")
+    .map((a) => (movimentos[a.id] ? aplicarMovimento(a, movimentos[a.id]) : a));
 
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
 
@@ -200,6 +221,7 @@ export function AgendaTela({ dados, data, datas, visao, prof, perfil }: Props) {
         selecionada={selecionada}
         onSelecionar={selecionar}
         mostrarPedidos={podeAgendar}
+        cancelados={{ total: totalCancelados, mostrar: mostrarCancelados, onAlternar: alternarCancelados }}
         onBloquear={
           ehDona && dados.profissionais.length > 0
             ? () =>

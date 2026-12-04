@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,8 @@ type Props = {
   mostrarPedidos?: boolean;
   /** Só a dona: botão "Bloquear horário". */
   onBloquear?: () => void;
+  /** Cancelados do período: escondidos por padrão, com botão para mostrar. */
+  cancelados?: { total: number; mostrar: boolean; onAlternar: () => void };
 };
 
 function titulo(datas: string[], visao: Visao): string {
@@ -42,6 +44,7 @@ export function BarraAgenda({
   onSelecionar,
   mostrarPedidos = false,
   onBloquear,
+  cancelados,
 }: Props) {
   const router = useRouter();
   const prof = selecionada;
@@ -117,6 +120,19 @@ export function BarraAgenda({
         <p className="basis-full text-base font-medium first-letter:uppercase sm:ml-2 sm:basis-auto sm:self-center">
           {titulo(datas, visao)}
         </p>
+        {cancelados && cancelados.total > 0 && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-pressed={cancelados.mostrar}
+            onClick={cancelados.onAlternar}
+            className="sm:ml-auto sm:self-center"
+          >
+            {cancelados.mostrar ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+            {cancelados.mostrar ? "Esconder cancelados" : "Mostrar cancelados"} ({cancelados.total})
+          </Button>
+        )}
       </div>
 
       {mostrarAbas && (
