@@ -165,10 +165,11 @@ export function podeNaFicha(perfil: Perfil, acao: AcaoFicha): boolean {
 // Financeiro (spec Fase 4 §3): dona vê tudo; recepção só o Caixa do dia.
 // ---------------------------------------------------------------------------
 
-export type AbaFinanceiro = "painel" | "receber" | "pagar" | "fluxo" | "comissoes" | "caixa";
+export type AbaFinanceiro = "visao" | "painel" | "receber" | "pagar" | "fluxo" | "comissoes" | "caixa";
 
 export const ROTULO_ABA_FINANCEIRO: Record<AbaFinanceiro, string> = {
-  painel: "Painel",
+  visao: "Visão geral",
+  painel: "Vencimentos",
   receber: "Contas a receber",
   pagar: "Contas a pagar",
   fluxo: "Fluxo de caixa",
@@ -177,7 +178,7 @@ export const ROTULO_ABA_FINANCEIRO: Record<AbaFinanceiro, string> = {
 };
 
 const ABAS_FINANCEIRO: Record<Perfil, readonly AbaFinanceiro[]> = {
-  dona: ["painel", "receber", "pagar", "fluxo", "comissoes", "caixa"],
+  dona: ["visao", "painel", "receber", "pagar", "fluxo", "comissoes", "caixa"],
   recepcao: ["caixa"],
   profissional: [],
 };
@@ -186,7 +187,7 @@ export function abasDoFinanceiro(perfil: Perfil): AbaFinanceiro[] {
   return [...ABAS_FINANCEIRO[perfil]];
 }
 
-/** Aba a mostrar: a pedida se permitida; senão a primeira (painel / caixa). */
+/** Aba a mostrar: a pedida se permitida; senão a primeira (visão geral / caixa). */
 export function abaDoFinanceiro(perfil: Perfil, pedida: string | undefined): AbaFinanceiro {
   const abas = ABAS_FINANCEIRO[perfil];
   return abas.find((a) => a === pedida) ?? abas[0] ?? "caixa";

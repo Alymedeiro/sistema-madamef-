@@ -185,7 +185,7 @@ export function ListaContasVencendo({ itens }: { itens: ContaVencendo[] }) {
         ))}
       </ul>
       <Link
-        href="/financeiro"
+        href="/financeiro?aba=painel"
         className="inline-flex min-h-11 items-center self-start font-medium text-ouro-escuro underline-offset-4 hover:underline"
       >
         Ver Financeiro

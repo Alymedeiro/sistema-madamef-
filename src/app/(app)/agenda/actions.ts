@@ -222,10 +222,11 @@ export async function remarcarAgendamento(
 export async function alterarStatus(
   id: string,
   para: StatusAgendamento,
+  motivo?: string,
 ): Promise<ResultadoStatus> {
   const { colaborador } = await exigirPerfil("dona", "recepcao", "profissional");
 
-  const parsed = alteracaoStatusSchema.safeParse({ id, para });
+  const parsed = alteracaoStatusSchema.safeParse({ id, para, motivo });
   if (!parsed.success) return erro(parsed.error.issues[0].message);
   const d = parsed.data;
 
@@ -248,7 +249,11 @@ export async function alterarStatus(
 
     const { data: linhas, error } = await supabase
       .from("agendamentos")
-      .update({ status: d.para })
+      .update(
+        d.para === "cancelado"
+          ? { status: d.para, cancelado_motivo: d.motivo ?? null }
+          : { status: d.para },
+      )
       .eq("id", d.id)
       .eq("status", atual.status)
       .select("id");

@@ -3,6 +3,7 @@ import {
   contarPedidosAtendimento,
   type AlertasWhatsapp,
 } from "@/app/(app)/mensagens/dados";
+import { previstoDoDia } from "@/app/(app)/financeiro/dados-visao";
 import { carregarContasVencendo } from "@/features/avisos/dados";
 import {
   aguardandoConfirmacao,
@@ -65,6 +66,7 @@ export default async function InicioPage() {
     whatsapp,
     crm,
     pedidosEquipe,
+    previsto,
   ] = await Promise.all([
     carregarCartao(atendimentosDoDia(supabase, hoje)),
     carregarCartao(atendimentosDaSemana(supabase, hoje)),
@@ -79,6 +81,7 @@ export default async function InicioPage() {
     carregarCartao(gerencia ? carregarAlertasWhatsapp(supabase, agora) : Promise.resolve(sem)),
     carregarCartao(carregarCrmInicio(supabase, colaborador.perfil, hoje)),
     carregarCartao(gerencia ? contarPedidosAtendimento(supabase) : Promise.resolve(0)),
+    carregarCartao(ehDona ? previstoDoDia(supabase, hoje) : Promise.resolve(null)),
   ]);
 
   const lista = <T,>(c: { ok: true; dados: T[] } | { ok: false }) => (c.ok ? c.dados : []);
@@ -92,8 +95,12 @@ export default async function InicioPage() {
       chave: "atendimentos-hoje",
       rotulo: "Atendimentos hoje",
       valor: dia.ok ? String(itensDia.length) : null,
-      detalhe: `${confirmados} confirmados`,
-      href: "/agenda",
+      // Dona: valor previsto do dia e atalho para a Visão geral.
+      detalhe:
+        previsto.ok && previsto.dados
+          ? `${confirmados} confirmados · ${formatarBRL(previsto.dados.valor)} previstos`
+          : `${confirmados} confirmados`,
+      href: ehDona ? "/financeiro?periodo=hoje" : "/agenda",
     },
   ];
   if (ehDona) {
@@ -179,7 +186,7 @@ export default async function InicioPage() {
       contagem: lista(vencendo).length,
       singular: "conta vencendo",
       plural: "contas vencendo",
-      href: "/financeiro",
+      href: "/financeiro?aba=painel",
     },
     {
       id: "estoque",

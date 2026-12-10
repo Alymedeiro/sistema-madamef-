@@ -11,6 +11,7 @@ import { FluxoDeCaixa } from "@/features/financeiro/fluxo";
 import { ListaPagar } from "@/features/financeiro/lista-pagar";
 import { ListaReceber } from "@/features/financeiro/lista-receber";
 import { PainelFinanceiro } from "@/features/financeiro/painel";
+import { VisaoGeralFinanceiro } from "@/features/financeiro/visao-geral";
 import { hrefExportarPdf, hrefFinanceiro } from "@/features/financeiro/url";
 import { filtroSituacaoComissao } from "@/lib/dominio/comissoes";
 import { filtroSituacao, periodoDoFiltro } from "@/lib/dominio/financeiro";
@@ -75,7 +76,7 @@ export default async function FinanceiroPage({
   const profissionalId = profissionalDoFiltro(primeiro(sp.profissional));
   const supabase = await createClient();
   // Só a dona chega aqui: gerar_contas_fixas e resumo_financeiro recusam os outros perfis.
-  const { resumo, proximos, colaboradoras, pagar, receber, fluxo, comissoes } = await carregarDadosDaPagina(
+  const { resumo, proximos, colaboradoras, pagar, receber, fluxo, comissoes, visao } = await carregarDadosDaPagina(
     supabase,
     {
       aba,
@@ -102,7 +103,7 @@ export default async function FinanceiroPage({
           hoje={hoje}
           hrefNovaReceber={`${hrefReceber}&novo=1`}
           hrefExportarPdf={
-            aba === "caixa"
+            aba === "caixa" || aba === "visao"
               ? undefined
               : hrefExportarPdf({
                   aba,
@@ -140,6 +141,13 @@ export default async function FinanceiroPage({
           />
         )}
       </AbasFinanceiro>
+      {visao && (
+        <VisaoGeralFinanceiro
+          visao={visao}
+          rotuloPeriodo={periodo.rotulo}
+          hrefAgenda={`/agenda?data=${periodo.de}&visao=${periodo.de === periodo.ate ? "dia" : "mes"}`}
+        />
+      )}
       {aba === "painel" && <PainelFinanceiro proximos={proximos} hoje={hoje} amanha={amanha} />}
       {receber && (
         <ListaReceber

@@ -72,4 +72,11 @@ export const remarcacaoSchema = z.object({
 export const alteracaoStatusSchema = z.object({
   id: idSchema,
   para: z.enum(STATUS_AGENDAMENTO, "Status inválido."),
+  /** Só no cancelamento (0025). */
+  motivo: z
+    .string()
+    .trim()
+    .max(200, "O motivo pode ter no máximo 200 caracteres.")
+    .optional()
+    .transform((v) => (v ? v : undefined)),
 });

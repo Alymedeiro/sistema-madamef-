@@ -41,6 +41,8 @@ export type AgendamentoAgenda = {
   fim: string;
   status: StatusAgendamento;
   observacoes: string | null;
+  /** Motivo informado ao cancelar (0025). */
+  canceladoMotivo?: string | null;
   valorPrevistoCentavos: number;
   /** Atendido e ainda sem pagamento (só calculado para dona/recepção). */
   semPagamento: boolean;
@@ -111,6 +113,7 @@ export type LinhasAgenda = {
     fim: string;
     status: StatusAgendamento;
     observacoes: string | null;
+    cancelado_motivo?: string | null;
     valor_previsto_centavos: number;
     clientes: { nome: string } | null;
     pacote_vendido_id?: string | null;
@@ -245,6 +248,7 @@ export function montarDadosAgenda(
         fim: a.fim,
         status: a.status,
         observacoes: a.observacoes,
+        canceladoMotivo: a.cancelado_motivo ?? null,
         valorPrevistoCentavos: a.valor_previsto_centavos,
         semPagamento: semPagamento.has(a.id),
         alertaAnamnese: situacao.get(a.cliente_id)?.tem_alerta ?? false,

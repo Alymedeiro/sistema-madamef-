@@ -607,3 +607,16 @@ describe("bloqueios pela agenda", () => {
     expect(falso.chamadasDe("bloqueios_agenda", "delete")).toHaveLength(1);
   });
 });
+
+describe("motivo do cancelamento (0025)", () => {
+  it("cancelar grava o motivo; outros status não mexem nele", async () => {
+    perfilAtual = "recepcao";
+    falso.responder("agendamentos", ok({ id: AG, status: "pendente", profissional_id: PROF, pacote_vendido_id: null }));
+    falso.responder("agendamentos", ok([{ id: AG }]));
+    expect((await alterarStatus(AG, "cancelado", "  Cliente desmarcou ")).ok).toBe(true);
+    expect(falso.chamadasDe("agendamentos", "update")[0].args[0]).toEqual({
+      status: "cancelado",
+      cancelado_motivo: "Cliente desmarcou",
+    });
+  });
+});

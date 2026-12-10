@@ -5,9 +5,13 @@ import { cn } from "@/lib/utils";
 import { hrefFinanceiro } from "./url";
 
 const CHIPS: { periodo: Exclude<FiltroPeriodo, "personalizado">; rotulo: string }[] = [
+  { periodo: "hoje", rotulo: "Hoje" },
+  { periodo: "semana", rotulo: "Esta semana" },
+  { periodo: "quinzena", rotulo: "Quinzena" },
   { periodo: "mes", rotulo: "Este mês" },
   { periodo: "mes_passado", rotulo: "Mês passado" },
   { periodo: "proximo_mes", rotulo: "Próximo mês" },
+  { periodo: "seis_meses", rotulo: "6 meses" },
   { periodo: "ano", rotulo: "Este ano" },
   { periodo: "tudo", rotulo: "Tudo" },
 ];
@@ -60,7 +64,7 @@ export function FiltroDePeriodo({
             action="/financeiro"
             className="mt-2 flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3"
           >
-            {aba !== "painel" && <input type="hidden" name="aba" value={aba} />}
+            {aba !== "visao" && <input type="hidden" name="aba" value={aba} />}
             <input type="hidden" name="periodo" value="personalizado" />
             <label className="flex flex-col gap-1 text-sm">
               De

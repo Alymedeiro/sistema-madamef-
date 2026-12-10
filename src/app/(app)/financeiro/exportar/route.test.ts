@@ -114,7 +114,7 @@ describe("GET /financeiro/exportar", () => {
       p_ate: "2026-11-30",
     });
     const { texto } = await conteudoDoPdf(new Uint8Array(await res.arrayBuffer()));
-    expect(texto).toContain("Relatório financeiro — Painel".replace("—", "\u0097"));
+    expect(texto).toContain("Relatório financeiro — Vencimentos".replace("—", "\u0097"));
     expect(texto).toContain("Período: Novembro de 2026 (01/11/2026 a 30/11/2026)");
     expect(texto).toContain("Gerado em 10/11/2026 10:00 por Fernanda");
     expect(texto).toContain("Saldo projetado");
