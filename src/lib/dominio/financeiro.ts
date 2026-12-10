@@ -1,9 +1,13 @@
 import { dataNoFuso } from "./tempo";
 
 export type FiltroPeriodo =
+  | "hoje"
+  | "semana"
+  | "quinzena"
   | "mes"
   | "mes_passado"
   | "proximo_mes"
+  | "seis_meses"
   | "ano"
   | "tudo"
   | "personalizado";
@@ -77,6 +81,39 @@ export function periodoDoFiltro(
   const [ano, mes, dia] = hoje.split("-").map(Number);
 
   switch (p.periodo) {
+    case "hoje":
+      return { filtro: "hoje", de: hoje, ate: hoje, rotulo: `Hoje, ${formatoBr(hoje)}` };
+    case "semana": {
+      // Segunda a domingo da semana de hoje.
+      const dow = new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay();
+      const seg = new Date(Date.UTC(ano, mes - 1, dia - ((dow + 6) % 7)));
+      const dom = new Date(seg.getTime() + 6 * DIA_MS);
+      const de = seg.toISOString().slice(0, 10);
+      const ate = dom.toISOString().slice(0, 10);
+      return { filtro: "semana", de, ate, rotulo: `Semana de ${formatoBr(de)} a ${formatoBr(ate)}` };
+    }
+    case "quinzena": {
+      // Quinzena atual: 1 a 15 ou 16 ao fim do mês.
+      const primeira = dia <= 15;
+      const de = iso(ano, mes, primeira ? 1 : 16);
+      const ate = iso(ano, mes, primeira ? 15 : ultimoDia(ano, mes));
+      return {
+        filtro: "quinzena",
+        de,
+        ate,
+        rotulo: `${primeira ? "1ª" : "2ª"} quinzena de ${MESES[mes - 1]} de ${ano}`,
+      };
+    }
+    case "seis_meses": {
+      // Este mês e os 5 anteriores, inteiros.
+      const [a, m] = deslocarMes(ano, mes, -5);
+      return {
+        filtro: "seis_meses",
+        de: iso(a, m, 1),
+        ate: iso(ano, mes, ultimoDia(ano, mes)),
+        rotulo: `Últimos 6 meses (${MESES[m - 1]} a ${MESES[mes - 1]} de ${ano})`,
+      };
+    }
     case "mes_passado": {
       const [a, m] = deslocarMes(ano, mes, -1);
       return { filtro: "mes_passado", ...mesInteiro(a, m) };

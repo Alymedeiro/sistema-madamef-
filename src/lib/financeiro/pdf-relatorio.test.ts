@@ -79,7 +79,7 @@ describe("gerarPdfRelatorio", () => {
       }),
     );
     for (const esperado of [
-      "Painel",
+      "Vencimentos",
       "Recebido",
       "R$ 1.000,00",
       "Pago",

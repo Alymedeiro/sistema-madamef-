@@ -9,7 +9,7 @@ export function hrefFinanceiro(p: {
   ate?: string;
 }): string {
   const q = new URLSearchParams();
-  if (p.aba !== "painel") q.set("aba", p.aba);
+  if (p.aba !== "visao") q.set("aba", p.aba);
   if (p.periodo !== "mes") q.set("periodo", p.periodo);
   if (p.periodo === "personalizado" && p.de && p.ate) {
     q.set("de", p.de);

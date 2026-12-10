@@ -185,9 +185,10 @@ describe("ficha", () => {
 });
 
 describe("financeiro (abas)", () => {
-  it("dona vê as 6 abas na ordem; recepção só Caixa do dia; profissional nenhuma", async () => {
+  it("dona vê as 7 abas na ordem; recepção só Caixa do dia; profissional nenhuma", async () => {
     const { abasDoFinanceiro, ROTULO_ABA_FINANCEIRO } = await import("./permissoes");
     expect(abasDoFinanceiro("dona")).toEqual([
+      "visao",
       "painel",
       "receber",
       "pagar",
@@ -196,7 +197,8 @@ describe("financeiro (abas)", () => {
       "caixa",
     ]);
     expect(abasDoFinanceiro("dona").map((a) => ROTULO_ABA_FINANCEIRO[a])).toEqual([
-      "Painel",
+      "Visão geral",
+      "Vencimentos",
       "Contas a receber",
       "Contas a pagar",
       "Fluxo de caixa",
@@ -207,12 +209,13 @@ describe("financeiro (abas)", () => {
     expect(abasDoFinanceiro("profissional")).toEqual([]);
   });
 
-  it("aba pedida: padrão painel para a dona; recepção sempre caixa", async () => {
+  it("aba pedida: padrão visão geral para a dona; recepção sempre caixa", async () => {
     const { abaDoFinanceiro } = await import("./permissoes");
-    expect(abaDoFinanceiro("dona", undefined)).toBe("painel");
+    expect(abaDoFinanceiro("dona", undefined)).toBe("visao");
+    expect(abaDoFinanceiro("dona", "painel")).toBe("painel");
     expect(abaDoFinanceiro("dona", "pagar")).toBe("pagar");
     expect(abaDoFinanceiro("dona", "caixa")).toBe("caixa");
-    expect(abaDoFinanceiro("dona", "xyz")).toBe("painel");
+    expect(abaDoFinanceiro("dona", "xyz")).toBe("visao");
     for (const a of [undefined, "painel", "receber", "pagar", "fluxo", "comissoes", "caixa", "xyz"]) {
       expect(abaDoFinanceiro("recepcao", a)).toBe("caixa");
     }

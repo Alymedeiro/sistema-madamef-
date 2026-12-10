@@ -13,6 +13,7 @@ import {
 } from "./dados";
 import { carregarComissoes } from "./dados-comissoes";
 import { carregarFluxo } from "./dados-fluxo";
+import { carregarVisaoGeral } from "./dados-visao";
 import { listarContasReceber } from "./dados-receber";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -42,7 +43,7 @@ export async function carregarDadosDaPagina(supabase: Supabase, f: FiltrosDaPagi
   const tolerante = f.aba === "caixa";
   const resumoGerado = carregarResumo(supabase, f.de, f.ate, f.agora);
   const periodo = { de: f.de, ate: f.ate };
-  const [resumo, proximos, colaboradoras, pagar, receber, fluxo, comissoes] = await Promise.all([
+  const [resumo, proximos, colaboradoras, pagar, receber, fluxo, comissoes, visao] = await Promise.all([
     tolerante ? resumoGerado.catch((): Resumo | null => null) : resumoGerado,
     f.aba === "painel"
       ? resumoGerado.then(() => carregarProximosVencimentos(supabase, f.hoje))
@@ -73,6 +74,7 @@ export async function carregarDadosDaPagina(supabase: Supabase, f: FiltrosDaPagi
           profissionalId: f.profissionalId ?? null,
         })
       : Promise.resolve(null),
+    f.aba === "visao" ? carregarVisaoGeral(supabase, f.de, f.ate, f.agora) : Promise.resolve(null),
   ]);
-  return { resumo, proximos, colaboradoras, pagar, receber, fluxo, comissoes };
+  return { resumo, proximos, colaboradoras, pagar, receber, fluxo, comissoes, visao };
 }

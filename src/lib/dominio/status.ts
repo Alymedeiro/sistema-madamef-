@@ -33,3 +33,12 @@ export function transicaoPermitida(
   if (FLUXO[de].includes(para)) return true;
   return perfil === "dona" && FINAIS.includes(de) && para === "confirmado";
 }
+
+/** Motivos de cancelamento oferecidos ao cancelar (o último abre texto livre). */
+export const MOTIVOS_CANCELAMENTO = [
+  "Cliente desmarcou",
+  "Cliente não respondeu à confirmação",
+  "Remarcado para outra data",
+  "Imprevisto da clínica ou da profissional",
+  "Outro",
+] as const;

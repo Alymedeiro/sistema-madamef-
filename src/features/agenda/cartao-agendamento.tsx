@@ -8,6 +8,9 @@ import { CalendarClock, FileSignature, FileUser, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -20,7 +23,12 @@ import { SecaoEvolucaoAtendimento } from "@/features/ficha/evolucoes/secao-evolu
 import { BotaoEnviarWhatsapp } from "@/features/mensagens/dialogo-enviar";
 import { formatarBRL } from "@/lib/dominio/dinheiro";
 import { podeAcessar, type Perfil } from "@/lib/dominio/permissoes";
-import { COR_STATUS, transicaoPermitida, type StatusAgendamento } from "@/lib/dominio/status";
+import {
+  COR_STATUS,
+  MOTIVOS_CANCELAMENTO,
+  transicaoPermitida,
+  type StatusAgendamento,
+} from "@/lib/dominio/status";
 import { formatarNoFuso, horaNoFuso } from "@/lib/dominio/tempo";
 import { cn } from "@/lib/utils";
 import type { AgendamentoAgenda } from "./dados-agenda";
@@ -158,9 +166,13 @@ export function DetalhesAgendamento({
   const busca = useSearchParams().toString();
   const [pendente, iniciar] = useTransition();
   const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(false);
+  const [motivo, setMotivo] = useState<string>(MOTIVOS_CANCELAMENTO[0]);
+  const [motivoOutro, setMotivoOutro] = useState("");
 
   function fechar() {
     setConfirmandoCancelamento(false);
+    setMotivo(MOTIVOS_CANCELAMENTO[0]);
+    setMotivoOutro("");
     onFechar();
   }
 
@@ -179,7 +191,13 @@ export function DetalhesAgendamento({
       return;
     }
     iniciar(async () => {
-      const r = await alterarStatus(a.id, para);
+      const motivoFinal =
+        para !== "cancelado"
+          ? undefined
+          : motivo === "Outro"
+            ? motivoOutro.trim() || "Outro"
+            : motivo;
+      const r = await alterarStatus(a.id, para, motivoFinal);
       if (!r.ok) {
         toast.error(r.erro);
         router.refresh();
@@ -236,6 +254,12 @@ export function DetalhesAgendamento({
                   formatarBRL(a.valorPrevistoCentavos)
                 )}
               </dd>
+              {a.status === "cancelado" && a.canceladoMotivo && (
+                <>
+                  <dt className="text-muted-foreground">Motivo</dt>
+                  <dd className="break-words">{a.canceladoMotivo}</dd>
+                </>
+              )}
               {a.observacoes && (
                 <>
                   <dt className="text-muted-foreground">Observações</dt>
@@ -270,6 +294,31 @@ export function DetalhesAgendamento({
             {destinos.length > 0 && (
               <div className="flex flex-col gap-2">
                 <p className="text-sm font-medium">Alterar status</p>
+                {confirmandoCancelamento && (
+                  <div className="flex flex-col gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                    <Label htmlFor="motivo-cancelamento">Motivo do cancelamento</Label>
+                    <Select
+                      id="motivo-cancelamento"
+                      value={motivo}
+                      onChange={(e) => setMotivo(e.target.value)}
+                    >
+                      {MOTIVOS_CANCELAMENTO.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </Select>
+                    {motivo === "Outro" && (
+                      <Input
+                        aria-label="Descreva o motivo"
+                        placeholder="Descreva o motivo"
+                        maxLength={200}
+                        value={motivoOutro}
+                        onChange={(e) => setMotivoOutro(e.target.value)}
+                      />
+                    )}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {destinos.map((para) => (
                     <Button

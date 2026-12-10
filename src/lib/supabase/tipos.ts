@@ -36,6 +36,7 @@ export type Database = {
           criado_em: string
           criado_por: string | null
           encaixe: boolean
+          cancelado_motivo: string | null
           fim: string
           google_event_id: string | null
           id: string
@@ -54,6 +55,7 @@ export type Database = {
           criado_em?: string
           criado_por?: string | null
           encaixe?: boolean
+          cancelado_motivo?: string | null
           fim: string
           google_event_id?: string | null
           id?: string
@@ -72,6 +74,7 @@ export type Database = {
           criado_em?: string
           criado_por?: string | null
           encaixe?: boolean
+          cancelado_motivo?: string | null
           fim?: string
           google_event_id?: string | null
           id?: string

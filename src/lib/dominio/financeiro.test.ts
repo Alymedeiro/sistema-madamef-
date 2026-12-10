@@ -14,6 +14,30 @@ import {
 
 const d = (s: string) => new Date(s);
 
+describe("periodoDoFiltro: hoje, semana e 6 meses", () => {
+  const agora = new Date("2026-12-10T15:00:00Z"); // quinta, 12:00 em SP
+  it("hoje", () => {
+    expect(periodoDoFiltro({ periodo: "hoje" }, agora)).toMatchObject({ filtro: "hoje", de: "2026-12-10", ate: "2026-12-10" });
+  });
+  it("semana de segunda a domingo", () => {
+    expect(periodoDoFiltro({ periodo: "semana" }, agora)).toMatchObject({ filtro: "semana", de: "2026-12-07", ate: "2026-12-13" });
+  });
+  it("quinzena atual (1–15 ou 16–fim)", () => {
+    expect(periodoDoFiltro({ periodo: "quinzena" }, agora)).toMatchObject({ de: "2026-12-01", ate: "2026-12-15" });
+    expect(periodoDoFiltro({ periodo: "quinzena" }, new Date("2026-12-20T15:00:00Z"))).toMatchObject({
+      de: "2026-12-16",
+      ate: "2026-12-31",
+    });
+  });
+  it("6 meses: este mês e os 5 anteriores, inteiros", () => {
+    expect(periodoDoFiltro({ periodo: "seis_meses" }, agora)).toMatchObject({
+      filtro: "seis_meses",
+      de: "2026-07-01",
+      ate: "2026-12-31",
+    });
+  });
+});
+
 describe("periodoDoFiltro", () => {
   const agora = d("2026-11-10T15:00:00Z");
   it("padrão é o mês atual", () => {
