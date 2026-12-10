@@ -101,3 +101,35 @@ export function atendimentosPorDia(inicios: string[], dias: string[]): number[] 
   }
   return dias.map((d) => conta.get(d) ?? 0);
 }
+
+export type EstadoAgenda = {
+  atendidos: number;
+  emAtendimento: number;
+  confirmados: number;
+  pendentes: number;
+  faltas: number;
+  total: number;
+};
+
+/**
+ * Como está a agenda de hoje agora (cancelados já vêm de fora): atendidos,
+ * em atendimento (pendente/confirmado com o horário em curso), confirmados e
+ * pendentes ainda por vir, e faltas.
+ */
+export function estadoDaAgenda(
+  itens: { inicio: string; fim?: string; status: string }[],
+  agora: Date,
+): EstadoAgenda {
+  const e: EstadoAgenda = { atendidos: 0, emAtendimento: 0, confirmados: 0, pendentes: 0, faltas: 0, total: 0 };
+  const t = agora.getTime();
+  for (const i of itens) {
+    if (i.status === "cancelado") continue;
+    e.total += 1;
+    if (i.status === "atendido") e.atendidos += 1;
+    else if (i.status === "faltou") e.faltas += 1;
+    else if (i.fim && Date.parse(i.inicio) <= t && t < Date.parse(i.fim)) e.emAtendimento += 1;
+    else if (i.status === "confirmado") e.confirmados += 1;
+    else e.pendentes += 1;
+  }
+  return e;
+}

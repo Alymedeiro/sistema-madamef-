@@ -22,6 +22,7 @@ type Supabase = Awaited<ReturnType<typeof createClient>>;
 export type ItemAgenda = {
   id: string;
   inicio: string;
+  fim?: string;
   status: StatusAgendamento;
   clienteNome: string;
   servicoNome: string;
@@ -47,11 +48,12 @@ export type Aniversariante = {
 };
 
 const SELECT_AGENDA =
-  "id, inicio, status, clientes(nome), servicos(nome), colaboradores!agendamentos_profissional_id_fkey(nome)";
+  "id, inicio, fim, status, clientes(nome), servicos(nome), colaboradores!agendamentos_profissional_id_fkey(nome)";
 
 type LinhaAgenda = {
   id: string;
   inicio: string;
+  fim?: string;
   status: StatusAgendamento;
   clientes: { nome: string } | null;
   servicos: { nome: string } | null;
@@ -62,6 +64,7 @@ function paraItem(l: LinhaAgenda): ItemAgenda {
   return {
     id: l.id,
     inicio: l.inicio,
+    fim: l.fim,
     status: l.status,
     clienteNome: l.clientes?.nome ?? "—",
     servicoNome: l.servicos?.nome ?? "—",
@@ -358,5 +361,76 @@ export async function carregarCrmInicio(
     sumidas: sumidas.data?.length ?? 0,
     leadsAbertos: leads.count ?? 0,
     convertidosMes: null,
+  };
+}
+
+export type OperacaoMes = {
+  agendadosMes: number;
+  faltasMes: number;
+  canceladosMes: number;
+  clientesNovasMes: number;
+};
+
+/**
+ * Números da operação no mês de `hoje` (todos os perfis; o RLS limita a
+ * profissional ao que é dela): agendados (sem cancelados), faltas,
+ * cancelamentos e clientes novas.
+ */
+export async function carregarOperacaoMes(supabase: Supabase, hoje: string): Promise<OperacaoMes> {
+  const { inicioMes } = periodosDoMes(hoje);
+  const de = combinarDataHora(inicioMes, "00:00").toISOString();
+  const ate = combinarDataHora(proximoDia(hoje), "00:00").toISOString();
+  const [ags, clientes] = await Promise.all([
+    supabase.from("agendamentos").select("status").gte("inicio", de).lt("inicio", ate).limit(10000),
+    supabase
+      .from("clientes")
+      .select("id", { count: "exact", head: true })
+      .gte("criado_em", de)
+      .lt("criado_em", ate),
+  ]);
+  falhou("os agendamentos do mês", ags.error);
+  falhou("as clientes novas", clientes.error);
+  const st = (ags.data ?? []).map((a) => a.status as StatusAgendamento);
+  return {
+    agendadosMes: st.filter((x) => x !== "cancelado").length,
+    faltasMes: st.filter((x) => x === "faltou").length,
+    canceladosMes: st.filter((x) => x === "cancelado").length,
+    clientesNovasMes: clientes.count ?? 0,
+  };
+}
+
+export type DinheiroMes = {
+  gastosMes: number;
+  /** Total em aberto a receber (todas as datas) e quanto disso já venceu. */
+  aReceber: number;
+  aReceberVencido: number;
+  comissoesMes: number;
+};
+
+/** Gastos do mês, a receber em aberto e comissões do mês. Só a dona (as RPCs recusam os outros). */
+export async function carregarDinheiroMes(
+  supabase: Supabase,
+  perfil: Perfil,
+  hoje: string,
+): Promise<DinheiroMes | null> {
+  if (perfil !== "dona") return null;
+  const { inicioMes } = periodosDoMes(hoje);
+  const [mes, tudo, comissoes] = await Promise.all([
+    supabase.rpc("resumo_financeiro", { p_de: inicioMes, p_ate: hoje }),
+    supabase.rpc("resumo_financeiro", { p_de: "2000-01-01", p_ate: somarDias(hoje, 3650) }),
+    supabase.from("comissoes").select("valor_centavos").eq("competencia", inicioMes).neq("status", "cancelada"),
+  ]);
+  falhou("os gastos do mês", mes.error);
+  falhou("as contas a receber", tudo.error);
+  falhou("as comissões do mês", comissoes.error);
+  const n = (v: unknown) => Number(v ?? 0) || 0;
+  const linha = (d: unknown) => ((Array.isArray(d) ? d[0] : d) ?? {}) as Record<string, unknown>;
+  const m = linha(mes.data);
+  const t = linha(tudo.data);
+  return {
+    gastosMes: n(m.pago),
+    aReceber: n(t.a_receber),
+    aReceberVencido: n(t.a_receber_vencido),
+    comissoesMes: (comissoes.data ?? []).reduce((s, c) => s + n(c.valor_centavos), 0),
   };
 }

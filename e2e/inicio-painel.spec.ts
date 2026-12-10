@@ -11,7 +11,7 @@ test.beforeAll(async () => {
 const semRolagem = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-const DINHEIRO = ["Faturamento", "Ticket médio"];
+const DINHEIRO = ["Faturamento", "Ticket médio", "Lucro estimado", "Gastos do mês", "Previsto para hoje", "Comissões do mês"];
 
 test.describe("dona", () => {
   test.use({ storageState: ARQUIVO_ESTADO("dona") });
@@ -19,11 +19,12 @@ test.describe("dona", () => {
   test("painel completo sem rolagem horizontal", async ({ page }) => {
     await page.goto("/inicio");
     await expect(page.getByText("Faturamento do mês")).toBeVisible();
+    await expect(page.getByText("Lucro estimado")).toBeVisible();
     await expect(page.getByText("Ticket médio do mês")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Faturamento (R$) — últimos 30 dias" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Atendimentos da semana" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Agenda de hoje" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Alertas" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Horários de hoje" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "CRM" })).toBeVisible();
     expect(await semRolagem(page)).toBe(true);
   });
@@ -59,17 +60,19 @@ test.describe("profissional", () => {
   test("sem dinheiro nem CRM, só os próprios atendimentos, sem rolagem horizontal", async ({ page }) => {
     await page.goto("/inicio");
     await expect(page.getByRole("heading", { name: "Agenda de hoje" })).toBeVisible();
-    await expect(page.getByText("Atendimentos hoje")).toBeVisible();
+    await expect(page.getByText("Agendados na semana")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Atendimentos da semana" })).toBeVisible();
     for (const texto of DINHEIRO) await expect(page.getByText(texto)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "CRM" })).toHaveCount(0);
     await expect(page.getByText("Pedidos online")).toHaveCount(0);
     await expect(page.getByText("Respostas para ler")).toHaveCount(0);
 
-    // Só os próprios atendimentos (a RLS filtra): a contagem do cartão bate com a lista de hoje.
-    const agenda = page.getByRole("region", { name: "Agenda de hoje" });
-    const itens = await agenda.getByRole("listitem").count();
-    await expect(page.locator('[data-kpi="atendimentos-hoje"]')).toContainText(new RegExp(`^Atendimentos hoje\\s*${itens}`));
+    // Só os próprios atendimentos (a RLS filtra): o total do quadro bate com a lista de hoje.
+    const horarios = page.getByRole("region", { name: "Horários de hoje" });
+    const itens = await horarios.getByRole("listitem").count();
+    await expect(page.getByRole("region", { name: "Agenda de hoje" })).toContainText(
+      itens === 0 ? "0 atendimentos" : new RegExp(`${itens} atendimento`),
+    );
     expect(await semRolagem(page)).toBe(true);
   });
 });
