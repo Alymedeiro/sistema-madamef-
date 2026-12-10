@@ -20,7 +20,7 @@ test.describe("dona", () => {
     await page.goto("/inicio");
     await expect(page.getByText("Faturamento do mês")).toBeVisible();
     await expect(page.getByText("Ticket médio do mês")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Faturamento — últimos 30 dias" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Faturamento (R$) — últimos 30 dias" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Atendimentos da semana" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Agenda de hoje" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Alertas" })).toBeVisible();
@@ -30,7 +30,7 @@ test.describe("dona", () => {
 
   test("os gráficos têm rótulos em HTML (sem texto esticado) e tabela para leitores de tela", async ({ page }) => {
     await page.goto("/inicio");
-    const grafico = page.getByRole("region", { name: "Faturamento — últimos 30 dias" });
+    const grafico = page.getByRole("region", { name: "Faturamento (R$) — últimos 30 dias" });
     await expect(grafico.locator("svg text")).toHaveCount(0);
     await expect(grafico.locator("table.sr-only tbody tr")).toHaveCount(30);
     const semana = page.getByRole("region", { name: "Atendimentos da semana" });

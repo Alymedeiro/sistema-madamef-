@@ -98,10 +98,11 @@ export function VariacaoMes({ variacao }: { variacao: number | null }) {
 const rotuloDia = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 
 /**
- * Barras com o número em cima de cada barra (HTML, para o texto não deformar).
- * Com muitas barras (> 14) o número fica na vertical para não encavalar; dias
- * sem movimento não mostram número. Passar o mouse (ou tocar) mostra o dia e o
- * valor completo; a tabela `sr-only` traz todos os valores.
+ * Barras com o número em cima de cada barra, sempre na horizontal (HTML, para o
+ * texto não deformar). Com muitas barras, o número pode ficar mais largo que a
+ * barra: quando duas barras vizinhas têm número, o segundo sobe uma linha para
+ * não encavalar. Dias sem movimento não mostram número. A tabela `sr-only` traz
+ * todos os valores.
  */
 export function GraficoBarras({
   pontos,
@@ -126,36 +127,41 @@ export function GraficoBarras({
   const max = Math.max(1, ...pontos.map((p) => p.valor));
   const curto = formatarCurto ?? formatar;
   const muitos = pontos.length > 14;
+  // Altura da barra (% da área) e posição do número (% da área, a partir da
+  // base). Com muitas barras, se a vizinha da esquerda tem número numa altura
+  // parecida, este sobe acima do dela para não encavalar.
+  const altura = pontos.map((p) => (p.valor > 0 ? Math.max(3, (p.valor / max) * 100) * 0.8 : 0));
+  const posicao: number[] = [];
+  pontos.forEach((p, i) => {
+    let pos = altura[i];
+    if (muitos && i > 0 && pontos[i - 1].valor > 0 && p.valor > 0 && Math.abs(pos - posicao[i - 1]) < 10) {
+      pos = posicao[i - 1] + 10;
+    }
+    posicao[i] = pos;
+  });
   return (
     <figure className="flex min-w-0 flex-col gap-1">
-      <div role="img" aria-label={descricao} className="flex h-44 items-end gap-[2px] border-b border-border">
+      <div role="img" aria-label={descricao} className="flex h-48 items-end gap-[2px] border-b border-border pt-10">
         {pontos.map((p, i) => {
-          const pct = p.valor > 0 ? Math.max(3, (p.valor / max) * 100) : 0;
           const hoje = p.dia === destaque;
           return (
-            <div
-              key={p.dia}
-              title={`${rotulos[i] || rotuloDia(p.dia)}: ${formatar(p.valor)}`}
-              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
-            >
+            <div key={p.dia} className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
               {p.valor > 0 && (
                 <span
                   aria-hidden
                   className={cn(
-                    "mb-0.5 font-medium whitespace-nowrap tabular-nums",
-                    muitos ? "text-[9px] leading-none [writing-mode:vertical-rl] rotate-180" : "text-xs",
-                    hoje ? "text-ouro-escuro" : "text-foreground",
+                    "absolute left-1/2 -translate-x-1/2 pb-0.5 font-medium whitespace-nowrap tabular-nums",
+                    muitos ? "text-[10px] leading-3" : "text-xs leading-4",
+                    hoje ? "font-semibold text-ouro-escuro" : "text-foreground",
                   )}
+                  style={{ bottom: `${posicao[i]}%` }}
                 >
                   {curto(p.valor)}
                 </span>
               )}
               <div
-                className={cn(
-                  "w-full max-w-12 rounded-t-[4px]",
-                  hoje ? "bg-ouro-escuro" : "bg-ouro/60",
-                )}
-                style={{ height: `${pct * 0.78}%` }}
+                className={cn("w-full max-w-12 rounded-t-[4px]", hoje ? "bg-ouro-escuro" : "bg-ouro/60")}
+                style={{ height: `${altura[i]}%` }}
               />
             </div>
           );
