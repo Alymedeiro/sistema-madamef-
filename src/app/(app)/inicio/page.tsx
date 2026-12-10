@@ -43,6 +43,15 @@ export const metadata = { title: "Início | Madame Fê Clinic" };
 
 const INICIAIS_SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
+/** Valor curto em cima da barra: "R$ 850", "R$ 1,2 mil". */
+function valorCurto(centavos: number): string {
+  const reais = centavos / 100;
+  if (reais >= 1000) {
+    return `R$ ${(reais / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
+  }
+  return `R$ ${Math.round(reais).toLocaleString("pt-BR")}`;
+}
+
 export default async function InicioPage() {
   const [{ colaborador }, supabase] = await Promise.all([exigirPerfil(), createClient()]);
   const agora = new Date();
@@ -231,8 +240,12 @@ export default async function InicioPage() {
               <GraficoBarras
                 pontos={fin.serie30}
                 formatar={formatarBRL}
+                formatarCurto={valorCurto}
                 destaque={hoje}
-                rotulos={fin.serie30.map((p, i) => (i % 7 === 0 || i === 29 ? `${p.dia.slice(8, 10)}/${p.dia.slice(5, 7)}` : ""))}
+                // Hoje (último) e de 7 em 7 dias para trás: rótulos sem encavalar.
+                rotulos={fin.serie30.map((p, i) =>
+                  (fin.serie30.length - 1 - i) % 7 === 0 ? `${p.dia.slice(8, 10)}/${p.dia.slice(5, 7)}` : "",
+                )}
                 titulo="Faturamento por dia"
                 descricao={`Faturamento por dia nos últimos 30 dias, total ${formatarBRL(fin.serie30.reduce((s, p) => s + p.valor, 0))}`}
               />
@@ -243,6 +256,7 @@ export default async function InicioPage() {
           <GraficoBarras
             pontos={semanaDados.map((d) => ({ dia: d.dia, valor: d.quantidade }))}
             formatar={(n) => `${n} ${n === 1 ? "atendimento" : "atendimentos"}`}
+            formatarCurto={(n) => String(n)}
             destaque={hoje}
             rotulos={INICIAIS_SEMANA}
             titulo="Atendimentos por dia da semana"

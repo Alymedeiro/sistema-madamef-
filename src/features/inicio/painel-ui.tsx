@@ -98,13 +98,15 @@ export function VariacaoMes({ variacao }: { variacao: number | null }) {
 const rotuloDia = (dia: string) => `${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
 
 /**
- * Barras em SVG próprio (esticado à largura, sem texto dentro para não deformar).
- * O desenho tem `role="img"` com a descrição; os valores exatos vão na tabela
- * `sr-only` e os rótulos do eixo, em HTML (aria-hidden), logo abaixo do desenho.
+ * Barras com o número em cima de cada barra (HTML, para o texto não deformar).
+ * Com muitas barras (> 14) o número fica na vertical para não encavalar; dias
+ * sem movimento não mostram número. Passar o mouse (ou tocar) mostra o dia e o
+ * valor completo; a tabela `sr-only` traz todos os valores.
  */
 export function GraficoBarras({
   pontos,
   formatar,
+  formatarCurto,
   destaque,
   rotulos,
   titulo,
@@ -112,6 +114,8 @@ export function GraficoBarras({
 }: {
   pontos: PontoDia[];
   formatar: (valor: number) => string;
+  /** Número em cima da barra (padrão: o próprio `formatar`). */
+  formatarCurto?: (valor: number) => string;
   /** Dia (yyyy-MM-dd) em destaque. */
   destaque?: string;
   /** Rótulo do eixo para cada ponto (vazio = sem rótulo). */
@@ -119,36 +123,45 @@ export function GraficoBarras({
   titulo: string;
   descricao: string;
 }) {
-  const largura = 300;
-  const altura = 106;
-  const base = 100;
   const max = Math.max(1, ...pontos.map((p) => p.valor));
-  const passo = largura / pontos.length;
-  const barra = Math.max(2, passo * 0.7);
+  const curto = formatarCurto ?? formatar;
+  const muitos = pontos.length > 14;
   return (
-    <figure className="flex min-w-0 flex-col gap-2">
-      <svg
-        viewBox={`0 0 ${largura} ${altura}`}
-        role="img"
-        aria-label={descricao}
-        className="h-36 w-full"
-        preserveAspectRatio="none"
-      >
-        <title>{titulo}</title>
-        <line x1="0" x2={largura} y1={base} y2={base} className="stroke-border" strokeWidth="1" />
+    <figure className="flex min-w-0 flex-col gap-1">
+      <div role="img" aria-label={descricao} className="flex h-44 items-end gap-[2px] border-b border-border">
         {pontos.map((p, i) => {
-          const h = p.valor > 0 ? Math.max(2, (p.valor / max) * (base - 6)) : 0;
-          const x = i * passo + (passo - barra) / 2;
+          const pct = p.valor > 0 ? Math.max(3, (p.valor / max) * 100) : 0;
           const hoje = p.dia === destaque;
           return (
-            <g key={p.dia}>
-              <title>{`${rotuloDia(p.dia)}: ${formatar(p.valor)}`}</title>
-              <rect x={x} y={base - h} width={barra} height={h} rx="1.5" className={hoje ? "fill-ouro-escuro" : "fill-ouro/60"} />
-            </g>
+            <div
+              key={p.dia}
+              title={`${rotulos[i] || rotuloDia(p.dia)}: ${formatar(p.valor)}`}
+              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+            >
+              {p.valor > 0 && (
+                <span
+                  aria-hidden
+                  className={cn(
+                    "mb-0.5 font-medium whitespace-nowrap tabular-nums",
+                    muitos ? "text-[9px] leading-none [writing-mode:vertical-rl] rotate-180" : "text-xs",
+                    hoje ? "text-ouro-escuro" : "text-foreground",
+                  )}
+                >
+                  {curto(p.valor)}
+                </span>
+              )}
+              <div
+                className={cn(
+                  "w-full max-w-12 rounded-t-[4px]",
+                  hoje ? "bg-ouro-escuro" : "bg-ouro/60",
+                )}
+                style={{ height: `${pct * 0.78}%` }}
+              />
+            </div>
           );
         })}
-      </svg>
-      <div aria-hidden className="-mt-1 flex h-4 text-[10px] text-muted-foreground">
+      </div>
+      <div aria-hidden className="flex h-4 gap-[2px] text-[10px] text-muted-foreground">
         {pontos.map((p, i) => (
           <span key={p.dia} className="relative min-w-0 flex-1">
             {rotulos[i] && (

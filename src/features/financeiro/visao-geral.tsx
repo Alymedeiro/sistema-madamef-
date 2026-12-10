@@ -203,6 +203,7 @@ export function VisaoGeralFinanceiro({ visao, rotuloPeriodo, hrefAgenda }: { vis
                 pontos={a.serie.map((p) => ({ dia: p.chave, valor: p.valor }))}
                 rotulos={a.serie.map((p, i) => (i % Math.max(1, Math.ceil(a.serie.length / 8)) === 0 ? p.rotulo : ""))}
                 formatar={(n) => plural(n, "agendamento", "agendamentos")}
+                formatarCurto={(n) => String(n)}
                 titulo="Agendamentos no período"
                 descricao={`${plural(a.agendados.qtd, "agendamento", "agendamentos")} no período`}
               />
