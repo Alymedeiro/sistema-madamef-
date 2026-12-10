@@ -148,3 +148,22 @@ describe("somarPeriodo e atendimentosPorDia", () => {
     expect(r).toEqual([1, 1, 0]);
   });
 });
+
+describe("estadoDaAgenda", () => {
+  it("separa atendidos, em atendimento, confirmados, pendentes e faltas", async () => {
+    const { estadoDaAgenda } = await import("./indicadores");
+    const agora = new Date("2026-12-10T13:30:00Z");
+    const e = estadoDaAgenda(
+      [
+        { inicio: "2026-12-10T12:00:00Z", fim: "2026-12-10T13:00:00Z", status: "atendido" },
+        { inicio: "2026-12-10T13:00:00Z", fim: "2026-12-10T14:00:00Z", status: "confirmado" },
+        { inicio: "2026-12-10T15:00:00Z", fim: "2026-12-10T16:00:00Z", status: "confirmado" },
+        { inicio: "2026-12-10T16:00:00Z", fim: "2026-12-10T17:00:00Z", status: "pendente" },
+        { inicio: "2026-12-10T11:00:00Z", fim: "2026-12-10T12:00:00Z", status: "faltou" },
+        { inicio: "2026-12-10T17:00:00Z", fim: "2026-12-10T18:00:00Z", status: "cancelado" },
+      ],
+      agora,
+    );
+    expect(e).toEqual({ atendidos: 1, emAtendimento: 1, confirmados: 1, pendentes: 1, faltas: 1, total: 5 });
+  });
+});
