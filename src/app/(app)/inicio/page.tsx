@@ -43,13 +43,13 @@ export const metadata = { title: "Início | Madame Fê Clinic" };
 
 const INICIAIS_SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
 
-/** Valor curto em cima da barra: "R$ 850", "R$ 1,2 mil". */
+/** Valor curto em cima da barra (o título já diz que é em R$): "850", "1,2 mil". */
 function valorCurto(centavos: number): string {
   const reais = centavos / 100;
   if (reais >= 1000) {
-    return `R$ ${(reais / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
+    return `${(reais / 1000).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} mil`;
   }
-  return `R$ ${Math.round(reais).toLocaleString("pt-BR")}`;
+  return Math.round(reais).toLocaleString("pt-BR");
 }
 
 export default async function InicioPage() {
@@ -235,7 +235,7 @@ export default async function InicioPage() {
 
       <div className="grid min-w-0 gap-4 lg:grid-cols-2">
         {ehDona && (
-          <Quadro id="grafico-fat-t" titulo="Faturamento — últimos 30 dias" falhou={!fin}>
+          <Quadro id="grafico-fat-t" titulo="Faturamento (R$) — últimos 30 dias" falhou={!fin}>
             {fin && (
               <GraficoBarras
                 pontos={fin.serie30}
